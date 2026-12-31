@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>游戏库 · 小黑盒风格原型</title>
+  <style>
+    :root {
+      --bg: #0b0c0e; --panel: #14191e; --panel2: #1a2027; --border: #222932;
+      --text: #ffffff; --sub: #8c9196; --ter: #64696e; --accent: #2f8cff; --green: #2dd4a7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #050607; color: var(--text); line-height: 1.45;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      display: flex; justify-content: center; -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; color: inherit; }
+    .phone { width: 100%; max-width: 430px; min-height: 100vh; background: var(--bg); padding-bottom: 36px; position: relative; }
+    .hidden { display: none !important; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* 原型外框：页面切换（非界面的一部分） */
+    .switcher {
+      position: fixed; left: 12px; bottom: 12px; z-index: 99; display: flex; gap: 4px;
+      background: #14191e; border: 1px solid #2a323d; border-radius: 10px; padding: 4px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .5);
+    }
+    .switcher button { border: 0; background: transparent; color: #8c9196; font-size: 12px; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+    .switcher button.active { background: #2f8cff; color: #fff; }
+
+    /* ===== 图一：我的游戏 ===== */
+    .plat-row { display: flex; justify-content: space-around; align-items: center; padding: 14px 10px 8px; }
+    .plat {
+      width: 34px; height: 34px; border: 0; background: transparent; display: grid; place-items: center;
+      cursor: pointer; opacity: .38; border-radius: 8px; padding: 4px;
+    }
+    .plat img { width: 22px; height: 22px; object-fit: contain; display: block; filter: grayscale(1) brightness(1.7); }
+    .plat .plat-txt { font-size: 13px; font-weight: 700; color: #fff; }
+    .plat.active { opacity: 1; background: rgba(255, 255, 255, .06); }
+    .plat.active img { filter: none; }
+    .plat:disabled { cursor: not-allowed; }
+
+    .mini-profile { display: flex; align-items: center; gap: 10px; padding: 6px 16px 4px; }
+    .avatar-sm {
+      width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center;
+      font-size: 16px; font-weight: 700; color: #fff; flex: none;
+      background: linear-gradient(135deg, #2f8cff, #6f5bff); border: 1px solid rgba(255, 255, 255, .15);
+    }
+    .mp-name { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .lv { font-size: 10px; padding: 0 5px; height: 15px; line-height: 15px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #c8cdd4; font-weight: 600; }
+    .mp-status { font-size: 11px; color: var(--sub); margin-top: 1px; }
+    .chev { margin-left: auto; color: var(--ter); font-size: 20px; line-height: 1; }
+    .chev-btn { margin-left: auto; border: 0; background: transparent; color: var(--ter); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+    .lib-top { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; }
+    .lib-plats { display: flex; gap: 8px; padding: 10px 16px 0; }
+    .lib-plat { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--sub); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .lib-plat img { width: 14px; height: 14px; object-fit: contain; }
+    .lib-plat.active { color: #fff; border-color: var(--accent); background: rgba(47, 140, 255, .14); }
+    .back-btn { width: 28px; height: 28px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .05); color: #dfe3e8; font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+    .lib-title { font-size: 15px; font-weight: 700; }
+
+    .stat-row3 { display: flex; gap: 26px; padding: 12px 16px 10px; }
+    .st b { display: block; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
+    .st span { font-size: 11px; color: var(--sub); }
+
+    .friends-line { display: flex; align-items: center; gap: 6px; padding: 2px 16px 12px; }
+    .f-av {
+      width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center;
+      font-size: 10px; font-weight: 700; color: #fff; flex: none; border: 1px solid rgba(255, 255, 255, .12);
+    }
+    .f-av.more { background: var(--panel2); color: var(--sub); border-color: var(--border); }
+
+    .strip { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 12px; scrollbar-width: none; }
+    .strip::-webkit-scrollbar { display: none; }
+    .strip-card { flex: none; width: 146px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel); position: relative; }
+    .strip-card img { width: 100%; height: 100%; object-fit: cover; display: block; position: relative; z-index: 2; }
+    .strip-card .ph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: rgba(255, 255, 255, .45); }
+
+    .seg-tabs { display: flex; padding: 2px 16px 0; border-bottom: 1px solid var(--border); margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+    .seg-tabs::-webkit-scrollbar { display: none; }
+    .seg-tabs button { border: 0; background: transparent; color: var(--sub); font-size: 14px; font-weight: 600; padding: 8px 13px 10px; cursor: pointer; position: relative; white-space: nowrap; }
+    .seg-tabs button:first-child { padding-left: 0; }
+    .seg-tabs button.active { color: #fff; }
+    .seg-tabs button.active::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 18px; height: 3px; border-radius: 999px; background: var(--accent); }
+
+    .filter-row { display: flex; align-items: center; gap: 2px; padding: 0 16px 10px; }
+    .search-box { flex: 1; display: flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 8px; padding: 0 8px; height: 32px; min-width: 0; }
+    .search-box input { border: 0; outline: 0; background: transparent; width: 100%; font-size: 12px; }
+    .search-box .ico { color: var(--ter); font-size: 11px; flex: none; }
+    .sort-btn { border: 0; background: transparent; color: var(--sub); font-size: 12px; padding: 6px 5px; cursor: pointer; white-space: nowrap; }
+    .sort-btn.active { color: #fff; }
+    .sort-btn .caret { font-size: 9px; margin-left: 2px; opacity: .8; }
+
+    /* ===== 游戏列表（两页共用） ===== */
+    .game-list { display: flex; flex-direction: column; }
+    .g-row { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 10px 16px; align-items: center; }
+    .g-cover { width: 140px; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; position: relative; background: var(--panel2); flex: none; }
+    .g-cover img { width: 100%; height: 100%; object-fit: cover; display: block; position: relative; z-index: 2; }
+    .g-cover .ph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 800; color: rgba(255, 255, 255, .45); }
+    .g-cover .out { position: absolute; top: 5px; left: 5px; z-index: 3; font-size: 9px; font-weight: 600; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, .62); color: #ffd27a; }
+    .g-cover .num { position: absolute; left: 6px; bottom: 5px; z-index: 3; font-size: 9px; color: #e6e8ec; background: rgba(0, 0, 0, .5); padding: 0 4px; border-radius: 3px; }
+    .g-body { min-width: 0; }
+    .g-title { font-size: 14.5px; font-weight: 700; margin-bottom: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .g-title .platbadge { font-size: 9px; font-weight: 600; color: #9aa3ad; border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+    .g-metrics { display: grid; grid-template-columns: 78px 46px 1fr; gap: 6px; align-items: center; }
+    .g-hours { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .g-bar { height: 3px; border-radius: 999px; background: rgba(255, 255, 255, .12); margin-top: 6px; overflow: hidden; }
+    .g-bar i { display: block; height: 100%; border-radius: 999px; background: var(--c, #ff9f1c); }
+    .g-two { font-size: 12.5px; color: #dfe3e8; font-variant-numeric: tabular-nums; }
+    .g-ach { display: flex; align-items: center; gap: 5px; justify-content: flex-start; }
+    .g-ach .medal-img { width: 22px; height: 22px; object-fit: contain; flex: none; }
+    .g-ach .n { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .g-ach .n .u { color: #fff; }
+    .g-ach .n .sep, .g-ach .n .t { color: var(--sub); font-weight: 600; }
+    .dash { color: var(--ter); font-size: 12px; }
+    .empty { padding: 40px 16px; text-align: center; color: var(--ter); font-size: 12px; }
+
+    /* ===== 图二：平台资料页 ===== */
+    .profile-hero { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 12px; }
+    .avatar-lg {
+      width: 62px; height: 62px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 24px; font-weight: 700; color: #fff; flex: none;
+      background: linear-gradient(135deg, #2f8cff, #6f5bff); border: 1.5px solid rgba(255, 255, 255, .2);
+    }
+    .who { flex: 1; min-width: 0; }
+    .avatar-sm img, .avatar-lg img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+    .who .name { font-size: 18px; font-weight: 700; }
+    .who .status { font-size: 11px; color: var(--sub); margin-top: 2px; }
+    .who .sign { font-size: 11px; color: var(--sub); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ph-right { text-align: right; flex: none; }
+    .ph-right .updated { font-size: 10px; color: var(--sub); margin-bottom: 6px; }
+    .ghost-btn { border: 1px solid #2e3744; background: rgba(255, 255, 255, .04); color: #dfe3e8; font-size: 11px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+
+    .stat-panel { margin: 0 16px 12px; background: var(--panel); border-radius: 12px; padding: 12px 8px; display: flex; align-items: center; gap: 4px; }
+    .sp-cell { flex: 1; text-align: center; min-width: 0; }
+    .sp-cell b { display: block; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .sp-cell span { font-size: 10px; color: var(--sub); white-space: nowrap; }
+    .sp-cell .delta { font-size: 9px; color: var(--green); margin-left: 2px; font-weight: 600; }
+    .sp-level { flex: 1.3; display: flex; align-items: center; justify-content: center; gap: 7px; }
+    .hex { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #2f8cff, #6f5bff); flex: none; }
+    .sp-info { text-align: left; }
+    .sp-info span { display: block; font-size: 10px; color: var(--sub); }
+    .sp-info b { display: block; font-size: 13px; font-weight: 800; }
+
+    .friends-row { display: flex; align-items: center; gap: 8px; padding: 0 16px 14px; font-size: 11px; color: var(--sub); }
+    .friends-row .f-av-row { display: flex; gap: 5px; }
+    .friends-row .chev { font-size: 16px; }
+
+    .my-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 16px 8px; }
+    .my-title { font-size: 16px; font-weight: 700; }
+    .view-toggle { display: flex; gap: 6px; }
+    .view-toggle button { width: 26px; height: 22px; border: 0; background: rgba(255, 255, 255, .05); color: var(--sub); border-radius: 5px; font-size: 11px; cursor: pointer; display: grid; place-items: center; }
+    .view-toggle button.active { color: #fff; background: rgba(47, 140, 255, .22); }
+    .mg-cols { display: grid; grid-template-columns: 146px 1.2fr .55fr 1fr; gap: 6px; padding: 0 16px 6px; font-size: 10px; color: var(--ter); }
+    .mg-cols b { color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <!-- ===== 我的游戏（图一） ===== -->
+    <section id="page-mine" class="page active">
+      <div class="plat-row" id="platRow">
+        <button class="plat active" data-p="all" title="全部平台"><span class="plat-txt">全</span></button>
+        <button class="plat" data-p="steam" title="Steam"><img src="assets/platform/steam.png" alt="Steam" /></button>
+        <button class="plat" data-p="epic" title="Epic"><img src="assets/platform/epic.png" alt="Epic" /></button>
+        <button class="plat" disabled title="Switch 待接入"><img src="assets/platform/switch.png" alt="Switch" /></button>
+        <button class="plat" disabled title="PSN 待接入"><img src="assets/platform/psn.png" alt="PSN" /></button>
+        <button class="plat" disabled title="Xbox 待接入"><img src="assets/platform/xbox.png" alt="Xbox" /></button>
+      </div>
+
+      <div class="mini-profile">
+        <div class="avatar-sm" id="mineAvatar">归</div>
+        <div>
+          <div class="mp-name"><span id="mineName">归鸟</span> <span class="lv" id="mineLv">7</span></div>
+          <div class="mp-status" id="mineStatus">离线</div>
+        </div>
+        <button class="chev-btn" id="openPlatform" title="查看平台详情">›</button>
+      </div>
+
+      <div class="stat-row3">
+        <div class="st"><b>—</b><span>账号价值 ¥</span></div>
+        <div class="st"><b>1,862.1</b><span>游戏时长 h</span></div>
+        <div class="st"><b>601</b><span>游戏数量</span></div>
+      </div>
+
+      <div class="friends-line" id="friendsMine"></div>
+      <div class="strip" id="coverStrip"></div>
+
+      <div class="seg-tabs" id="mineTabs">
+        <button data-tab="wish">心愿单</button>
+        <button data-tab="owned" class="active">拥有游戏</button>
+        <button data-tab="perfect">完美通关</button>
+        <button data-tab="rate">我的评分</button>
+      </div>
+
+      <div class="filter-row" id="mineFilter">
+        <div class="search-box"><span class="ico">搜</span><input id="mineSearch" placeholder="搜索" /></div>
+        <button class="sort-btn active" data-sort="hours">总时长<span class="caret">▾</span></button>
+        <button class="sort-btn" data-sort="two">两周内<span class="caret">▾</span></button>
+        <button class="sort-btn" data-sort="ach">成就<span class="caret">▾</span></button>
+      </div>
+
+      <div id="mineList" class="game-list"></div>
+      <div id="mineEmpty" class="empty hidden"></div>
+    </section>
+
+    <!-- ===== 平台游戏库（图二：资料页，无年报 banner） ===== -->
+    <section id="page-library" class="page">
+      <div class="lib-top">
+        <button class="back-btn" id="backToMine" title="返回我的游戏">‹</button>
+        <span class="lib-title">平台详情</span>
+      </div>
+      <div class="lib-plats" id="libPlats">
+        <button class="lib-plat active" data-lp="steam"><img src="assets/platform/steam.png" alt="" />Steam</button>
+        <button class="lib-plat" data-lp="epic"><img src="assets/platform/epic.png" alt="" />Epic</button>
+      </div>
+      <div class="profile-hero">
+        <div class="avatar-lg" id="libAvatar">归</div>
+        <div class="who">
+          <div class="name" id="libName">归鸟</div>
+          <div class="status" id="libStatus">离线</div>
+          <div class="sign" id="libSign">这个人很懒，没有个性签名。</div>
+        </div>
+        <div class="ph-right">
+          <div class="updated">刚刚更新</div>
+          <button class="ghost-btn">账号切换</button>
+        </div>
+      </div>
+
+      <div class="stat-panel" id="libStats">
+        <div class="sp-cell sp-level">
+          <div class="hex" id="libLv">7</div>
+          <div class="sp-info"><span>年限</span><b id="libYears">8.0 年</b></div>
+        </div>
+        <div class="sp-cell"><b>—</b><span>账号价值 ¥</span></div>
+        <div class="sp-cell"><b>1,557.8</b><span>游戏时长 h</span></div>
+        <div class="sp-cell"><b>98</b><span>游戏数量</span></div>
+      </div>
+
+      <div class="friends-row" id="libFriendsRow">
+        <span>Steam好友：</span>
+        <div class="f-av-row" id="friendsLib"></div>
+        <div class="chev">›</div>
+      </div>
+
+      <div class="my-head">
+        <div class="my-title">我的游戏</div>
+        <div class="view-toggle"><button class="active" title="列表">▤</button><button title="网格">▦</button></div>
+      </div>
+      <div class="mg-cols">
+        <span>游戏数量 <b id="libCountTop">98</b></span>
+        <span>总时长</span>
+        <span>两周内</span>
+        <span>成就</span>
+      </div>
+      <div id="libList" class="game-list"></div>
+    </section>
+  </div>
+  <script src="assets/covers/covers.js"></script>
+  <script src="assets/account.js"></script>
+  <script>
+  (function () {
+    const $ = (sel) => document.querySelector(sel);
+    const esc = (v) => String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const STEAM_COVER = (appid) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;
+    const COVERS = window.__COVERS__ || { steam: {}, epic: {} };
+    const ACCOUNT = window.__ACCOUNT__ || {
+      steam: { nickname: '归鸟', level: 7, online: '离线', years: 8.0, avatar: '' },
+      epic: { displayName: 'ripora', level: null, avatar: null, lastLogin: '' }
+    };
+    const BAR_COLORS = ['#ff9f1c', '#b56bff', '#ff5ca8', '#2dd4a7', '#2f8cff', '#ffd166'];
+
+    function avatarInner(url, letter) {
+      if (url) return `<img src="${url}" alt="" onerror="this.style.display='none'" />`;
+      return esc(letter || '?');
+    }
+
+    // 我的游戏页：根据平台筛选切换账号资料（Steam / Epic）
+    function renderMineAccount(platform) {
+      const steam = ACCOUNT.steam || {};
+      const epic = ACCOUNT.epic || {};
+      if (platform === 'epic') {
+        $('#mineAvatar').innerHTML = avatarInner(epic.avatar, String(epic.displayName || 'E').slice(0, 1).toUpperCase());
+        $('#mineName').textContent = epic.displayName || 'Epic';
+        $('#mineLv').style.display = 'none';
+        $('#mineStatus').textContent = epic.lastLogin ? ('已连接 · 上次登录 ' + String(epic.lastLogin).slice(0, 10)) : '已连接';
+      } else {
+        $('#mineAvatar').innerHTML = avatarInner(steam.avatar, String(steam.nickname || '归').slice(0, 1));
+        $('#mineName').textContent = steam.nickname || '归鸟';
+        $('#mineLv').style.display = '';
+        $('#mineLv').textContent = steam.level == null ? '—' : steam.level;
+        $('#mineStatus').textContent = steam.online || '离线';
+      }
+    }
+
+    let libPlatform = 'steam';
+
+    function renderLibraryAccount(platform) {
+      if (platform) libPlatform = platform;
+      const isEpic = libPlatform === 'epic';
+      const steam = ACCOUNT.steam || {};
+      const epic = ACCOUNT.epic || {};
+      document.querySelectorAll('#libPlats .lib-plat').forEach((b) => b.classList.toggle('active', b.dataset.lp === libPlatform));
+
+      if (isEpic) {
+        $('#libAvatar').innerHTML = avatarInner(epic.avatar, String(epic.displayName || 'E').slice(0, 1).toUpperCase());
+        $('#libName').textContent = epic.displayName || 'Epic';
+        $('#libStatus').textContent = epic.lastLogin ? ('已连接 · 上次登录 ' + String(epic.lastLogin).slice(0, 10)) : '已连接';
+        $('#libSign').textContent = 'Epic Games 账号' + (epic.country ? ' · 地区 ' + epic.country : '');
+      } else {
+        $('#libAvatar').innerHTML = avatarInner(steam.avatar, String(steam.nickname || '归').slice(0, 1));
+        $('#libName').textContent = steam.nickname || '归鸟';
+        $('#libStatus').textContent = steam.online || '离线';
+        $('#libSign').textContent = '这个人很懒，没有个性签名。';
+      }
+
+      const steamYears = steam.years == null ? '—' : Number(steam.years).toFixed(1);
+      const steamLevel = steam.level == null ? '—' : steam.level;
+      $('#libStats').innerHTML = isEpic
+        ? `<div class="sp-cell sp-level"><div class="hex">E</div><div class="sp-info"><span>平台</span><b>Epic</b></div></div>
+           <div class="sp-cell"><b>304.3</b><span>游戏时长 h</span></div>
+           <div class="sp-cell"><b>503</b><span>游戏数量</span></div>
+           <div class="sp-cell"><b>211</b><span>已解锁成就</span></div>`
+        : `<div class="sp-cell sp-level"><div class="hex">${steamLevel}</div><div class="sp-info"><span>年限</span><b>${steamYears} 年</b></div></div>
+           <div class="sp-cell"><b>—</b><span>账号价值 ¥</span></div>
+           <div class="sp-cell"><b>1,557.8</b><span>游戏时长 h</span></div>
+           <div class="sp-cell"><b>98</b><span>游戏数量</span></div>`;
+
+      $('#libFriendsRow').classList.toggle('hidden', isEpic);
+      $('#libCountTop').textContent = isEpic ? '503' : '98';
+
+      const list = mergedGames()
+        .filter((g) => g.platform === libPlatform)
+        .sort((a, b) => (b.hours || 0) - (a.hours || 0));
+      $('#libList').innerHTML = rowsHtml(list);
+    }
+
+    function coverFor(g) {
+      if (g.appid && COVERS.steam && COVERS.steam[String(g.appid)]) return COVERS.steam[String(g.appid)];
+      if (g.platform === 'epic' && COVERS.epic && COVERS.epic[g.title]) return COVERS.epic[g.title];
+      if (g.appid) return STEAM_COVER(g.appid);
+      return '';
+    }
+
+    // ===== 实测数据示例 =====
+    const steamOwned = [
+      { appid: 105600, title: '泰拉瑞亚', hours: 251.7, last: '2025-04-10', twoWeeks: 0, ach: { u: 75, t: 115 }, bar: '#b56bff' },
+      { appid: 1281930, title: 'tModLoader', hours: 141.4, last: '2025-01-01' },
+      { appid: 1475810, title: 'Ghostwire: Tokyo', hours: 53.2, last: '2026-11-14' },
+      { appid: 1468810, title: '鬼谷八荒 Tale of Immortal', hours: 24.1, last: '2026-11-07' },
+      { appid: 1973530, title: 'Limbus Company', hours: 19.2, last: '2025-03-29' },
+      { appid: 1815570, title: 'Aces and Adventures', hours: 14.6, last: '2026-03-30' },
+      { appid: 617290, title: 'Remnant: From the Ashes', hours: 11.8, last: '2025-10-12' },
+      { appid: 1329410, title: '雀魂麻将 (MahjongSoul)', hours: 10.6, last: '2025-04-20' },
+      { appid: 304930, title: 'Unturned', hours: 8.0, last: '2023-07-25' },
+      { appid: 644560, title: 'Mirror', hours: 5.8, last: '2025-10-17' },
+      { appid: 3112010, title: '不思议迷宫', hours: 5.5, last: '2025-08-24' },
+      { appid: 2543510, title: 'GUNTOUCHABLES', hours: 2.0, last: '2025-09-26' },
+      { appid: 410110, title: '12 is Better Than 6', hours: 1.8, last: '2025-11-29' },
+      { appid: 3867950, title: '造梦西游：无双', hours: 1.6, last: '2025-09-01' },
+      { appid: 435790, title: '10 Second Ninja X', hours: 0.4, last: '2024-03-11' },
+      { appid: 835950, title: 'Transpose', hours: 0, last: '—' },
+      { appid: 282070, title: 'This War of Mine', hours: 0, last: '—' },
+      { appid: 1448030, title: 'Press Any Button', hours: 0, last: '—' }
+    ];
+
+    const steamUnowned = [
+      { appid: 1942280, title: '土豆兄弟 (Brotato)', hours: 237.1, last: '2026-12-20', twoWeeks: 1.8, ach: { u: 106, t: 179, baseU: 106, baseT: 106 }, bar: '#ff9f1c' },
+      { appid: 250900, title: '以撒的结合：重生', hours: 212.6, last: '2026-09-05', twoWeeks: 0, ach: { u: 604, t: 641 }, bar: '#ff5ca8' },
+      { appid: 322330, title: '饥荒联机版', hours: 116.2, last: '2025-07-22' },
+      { appid: 646570, title: 'Slay the Spire', hours: 103.1, last: '2026-07-18' },
+      { appid: 108600, title: 'Project Zomboid', hours: 74.4, last: '2025-03-26' },
+      { appid: 2868840, title: 'Slay the Spire 2', hours: 38.4, last: '2026-10-19' },
+      { appid: 994280, title: '古剑奇谭三 (Gujian3)', hours: 31.4, last: '2025-08-20' },
+      { appid: 1169040, title: '奈斯启示录 Necesse', hours: 30.2, last: '2026-09-23' },
+      { appid: 367520, title: 'Hollow Knight', hours: 22.7, last: '2025-09-29' },
+      { appid: 512900, title: 'Streets of Rogue', hours: 22.6, last: '2026-07-14' },
+      { appid: 259680, title: "Tales of Maj'Eyal", hours: 20.3, last: '2024-05-10' },
+      { appid: 814380, title: 'Sekiro: Shadows Die Twice - GOTY Edition', hours: 12.2 }
+    ];
+
+    const epicGames = [
+      { title: 'Astral Ascent', hours: 49.1, added: '2026-09-11', ach: { u: 80, t: 89 } },
+      { title: 'Backpack Hero', hours: 47.6, added: '2025-07-03', ach: { u: 8, t: 35 } },
+      { title: 'Bloons TD 6', hours: 45.0, added: '2022-12-16' },
+      { title: 'Astrea Six Sided Oracles', hours: 28.6, added: '2024-12-21', ach: { u: 22, t: 80 } },
+      { title: 'Loop Hero', hours: 27.8, added: '2021-12-20' },
+      { title: 'Snakebird Complete', hours: 24.6, added: '2023-12-29' },
+      { title: 'Sifu', hours: 13.8, added: '2025-01-01', ach: { u: 14, t: 60 } },
+      { title: 'Tetris Effect: Connected', hours: 11.5, added: '2023-12-28' },
+      { title: 'Turmoil', hours: 10.1, added: '2025-01-12', ach: { u: 5, t: 39 } },
+      { title: 'Neon Abyss', hours: 7.7, added: '2021-12-17' },
+      { title: 'Vampire Survivors', hours: null, added: null, ach: { u: 50, t: 501 } },
+      { title: 'Fall Guys', hours: null, added: null, ach: { u: 12, t: 34 } },
+      { title: 'Lost Castle', hours: null, added: null, ach: { u: 8, t: 98 } },
+      { title: 'Orcs Must Die! 3', hours: null, added: null, ach: { u: 6, t: 37 } },
+      { title: 'Ogu and the Secret Forest', hours: null, added: null, ach: { u: 3, t: 41 } },
+      { title: 'Flotsam', hours: null, added: null, ach: { u: 2, t: 42 } },
+      { title: 'TerraTech', hours: null, added: null, ach: { u: 1, t: 15 } },
+      { title: 'Godfall', hours: null, added: '2021-12-12' },
+      { title: 'Shenmue 3', hours: null, added: '2021-12-17' },
+      { title: 'Prison Architect', hours: null, added: '2021-12-12' }
+    ];
+
+    const coverStripGames = [105600, 1475810, 1468810, 1942280, 646570, 814380];
+    const FRIEND_NAMES = ['夜', '风', '岚', '墨', '雪', '星'];
+    const FRIEND_COLORS = ['#2f8cff', '#ff7a59', '#8b6cff', '#2dd4a7', '#ff5ca8', '#ffd166'];
+
+    const state = { platform: 'all', tab: 'owned', query: '', sort: 'hours' };
+    const TAB_NAMES = { wish: '心愿单', perfect: '完美通关', rate: '我的评分' };
+
+    // 小黑盒 is_cleared 判定：全部（含 DLC）解锁，或基础游戏成就全解锁（DLC 未完成）
+    function achCleared(ach) {
+      if (!ach) return false;
+      if (ach.cleared === true) return true;
+      if (ach.baseT && ach.baseU >= ach.baseT) return true;
+      return ach.t > 0 && ach.u >= ach.t;
+    }
+
+    function friendsHtml() {
+      return FRIEND_NAMES.map((name, i) =>
+        `<span class="f-av" style="background:${FRIEND_COLORS[i]}">${name}</span>`
+      ).join('') + '<span class="f-av more">?</span>';
+    }
+
+    function rowsHtml(list) {
+      if (!list.length) return '<div class="empty">没有匹配的游戏</div>';
+      const maxHours = Math.max(...list.map((g) => g.hours || 0), 1);
+      return list.map((g, i) => {
+        const cover = coverFor(g);
+        const img = cover ? `<img src="${cover}" alt="" onerror="this.style.display='none'" />` : '';
+        const ph = `<span class="ph">${esc((g.title || '?').slice(0, 1))}</span>`;
+        const out = g.owned === false ? '<span class="out">不在库中</span>' : '';
+        const num = g.appid ? `<span class="num">${esc(g.appid)}</span>` : '';
+        const plat = g.platform === 'epic' ? '<span class="platbadge">EPIC</span>' : '';
+        const hours = g.hours == null ? '—' : g.hours.toFixed(1) + 'h';
+        const barW = (g.hours == null || !g.hours) ? 0 : Math.max(8, Math.round((g.hours / maxHours) * 100));
+        const color = g.bar || BAR_COLORS[i % BAR_COLORS.length];
+        const two = g.twoWeeks == null ? '—' : g.twoWeeks.toFixed(1) + 'h';
+        let ach = '<span class="dash">—</span>';
+        if (g.ach) {
+          const cleared = achCleared(g.ach);
+          const tip = cleared && g.ach.u < g.ach.t ? '基础游戏成就已全部达成（DLC 未完成）' : (cleared ? '全部达成' : '部分达标');
+          const medal = cleared
+            ? '<img class="medal-img" src="assets/game_prefect_achievement_26x26.png" alt="" title="全部达成" />'
+            : '';
+          ach = medal +
+            `<span class="n" title="${tip}"><span class="u">${g.ach.u}</span><span class="sep"> / </span><span class="t">${g.ach.t}</span></span>`;
+        }
+        return `<div class="g-row">
+          <div class="g-cover">${img}${ph}${out}${num}</div>
+          <div class="g-body">
+            <div class="g-title">${esc(g.title)}${plat}</div>
+            <div class="g-metrics">
+              <div><div class="g-hours">${hours}</div><div class="g-bar" style="--c:${color}"><i style="width:${barW}%"></i></div></div>
+              <div class="g-two">${two}</div>
+              <div class="g-ach">${ach}</div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function mergedGames() {
+      const list = [];
+      steamOwned.forEach((g) => list.push({ ...g, platform: 'steam', owned: true }));
+      steamUnowned.forEach((g) => list.push({ ...g, platform: 'steam', owned: false }));
+      epicGames.forEach((g) => list.push({ ...g, platform: 'epic', owned: true }));
+      return list;
+    }
+
+    function renderMine() {
+      const listTab = state.tab === 'owned' || state.tab === 'perfect';
+      $('#mineFilter').classList.toggle('hidden', !listTab);
+      $('#mineList').classList.toggle('hidden', !listTab);
+      $('#mineEmpty').classList.toggle('hidden', listTab);
+      if (!listTab) {
+        $('#mineEmpty').textContent = '「' + (TAB_NAMES[state.tab] || '') + '」栏目仅原型演示，暂无数据';
+        return;
+      }
+      let list = mergedGames();
+      if (state.tab === 'perfect') list = list.filter((g) => achCleared(g.ach));
+      if (state.platform !== 'all') list = list.filter((g) => g.platform === state.platform);
+      const kw = state.query.trim().toLowerCase();
+      if (kw) list = list.filter((g) => (g.title || '').toLowerCase().includes(kw));
+      if (state.sort === 'hours') list.sort((a, b) => (b.hours || 0) - (a.hours || 0));
+      else if (state.sort === 'two') list.sort((a, b) => (b.twoWeeks || 0) - (a.twoWeeks || 0));
+      else list.sort((a, b) => ((b.ach ? b.ach.u : -1) - (a.ach ? a.ach.u : -1)));
+      $('#mineList').innerHTML = rowsHtml(list);
+    }
+
+    $('#libPlats').addEventListener('click', (event) => {
+      const btn = event.target.closest('.lib-plat');
+      if (btn) renderLibraryAccount(btn.dataset.lp);
+    });
+
+    function renderStatic() {
+      $('#friendsMine').innerHTML = friendsHtml() + '<div class="chev">›</div>';
+      $('#friendsLib').innerHTML = friendsHtml();
+      $('#coverStrip').innerHTML = coverStripGames.map((appid) => {
+        const cover = coverFor({ appid, platform: 'steam' });
+        return `<div class="strip-card">${cover ? `<img src="${cover}" alt="" onerror="this.style.display='none'" />` : ''}<span class="ph">${appid % 10}</span></div>`;
+      }).join('');
+    }
+
+    // 事件
+    $('#platRow').addEventListener('click', (event) => {
+      const btn = event.target.closest('.plat');
+      if (!btn || btn.disabled) return;
+      state.platform = btn.dataset.p;
+      document.querySelectorAll('#platRow .plat').forEach((b) => b.classList.toggle('active', b === btn));
+      renderMineAccount(state.platform);
+      renderMine();
+    });
+    $('#mineTabs').addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll('#mineTabs button').forEach((b) => b.classList.toggle('active', b === btn));
+      renderMine();
+    });
+    $('#mineSearch').addEventListener('input', (event) => {
+      state.query = event.target.value;
+      renderMine();
+    });
+    document.querySelectorAll('.sort-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.sort = btn.dataset.sort;
+        document.querySelectorAll('.sort-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderMine();
+      });
+    });
+    function showPage(name) {
+      document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + name));
+      window.scrollTo(0, 0);
+    }
+    $('#openPlatform').addEventListener('click', () => {
+      renderLibraryAccount(state.platform === 'epic' ? 'epic' : 'steam');
+      showPage('library');
+    });
+    $('#backToMine').addEventListener('click', () => showPage('mine'));
+
+    renderStatic();
+    renderMineAccount('all');
+    renderMine();
+    renderLibraryAccount('steam');
+  })();
+  </script>
+</body>
+</html>

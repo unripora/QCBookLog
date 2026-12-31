@@ -1,0 +1,23 @@
+{
+  "steam": {
+    "steamid": "76561198885772441",
+    "nickname": "归鸟",
+    "level": 7,
+    "state": "Offline",
+    "online": "离线",
+    "years": 8.0,
+    "memberSince": "January 10, 2019",
+    "avatarRemote": "https://avatars.fastly.steamstatic.com/dde728e6e58736728ee9613fe8df9fe09f763952_full.jpg",
+    "avatar": "assets/avatars/steam.jpg"
+  },
+  "epic": {
+    "accountId": "e18dc77335dd4278b4501b833c975c45",
+    "displayName": "ripora",
+    "country": "TR",
+    "language": "zh",
+    "lastLogin": "2026-08-15T14:56:38.434Z",
+    "level": null,
+    "avatar": null,
+    "note": "Epic 无公开账号等级/头像接口，前端使用首字母头像"
+  }
+}

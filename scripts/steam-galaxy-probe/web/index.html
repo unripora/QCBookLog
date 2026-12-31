@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Steam 登录与取数（Galaxy 方式 · 本地验证）</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #f5f6f8; color: #1f2328; line-height: 1.5;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #6b7280; font-size: 13px; margin-bottom: 16px; }
+    .card {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    label { font-size: 13px; color: #374151; min-width: 76px; }
+    input[type="text"], input[type="password"] {
+      padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px;
+      font-size: 13px; min-width: 220px; background: #fff; color: inherit;
+    }
+    button {
+      padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 6px;
+      background: #fff; cursor: pointer; font-size: 13px; color: inherit;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .msg { font-size: 13px; color: #6b7280; margin-top: 6px; }
+    .msg.error { color: #b91c1c; }
+    .msg.ok { color: #047857; }
+    .stats { font-size: 13px; color: #374151; margin: 8px 0; }
+    .game-list { max-height: 360px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+    th { position: sticky; top: 0; background: #fafafa; color: #374151; }
+    tr.game-row { cursor: pointer; }
+    tr.game-row:hover { background: #f3f4f6; }
+    tr.game-row.selected { background: #eff6ff; }
+    .ach-list { max-height: 320px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; margin-top: 8px; }
+    .ach { padding: 6px 8px; border-bottom: 1px solid #f0f0f0; font-size: 13px; display: flex; justify-content: space-between; gap: 12px; }
+    .muted { color: #6b7280; font-size: 12px; }
+    .hidden { display: none; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111827; color: #e5e7eb; }
+      .card { background: #1f2937; border-color: #374151; }
+      input[type="text"], input[type="password"], button { background: #111827; border-color: #374151; color: #e5e7eb; }
+      button:hover { background: #374151; }
+      button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+      th { background: #1f2937; color: #d1d5db; }
+      th, td, .ach { border-color: #2b3648; }
+      tr.game-row:hover { background: #2b3648; }
+      tr.game-row.selected { background: #1e3a5f; }
+      .stats, label { color: #d1d5db; }
+      .msg { color: #9ca3af; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Steam 登录与取数（Galaxy 方式）</h1>
+  <div class="sub">本地验证页：登录表单替代 GOG Galaxy 的 custom_login，后端直接驱动 galaxy-integration-steam。密码仅用于本次请求，不落盘。</div>
+
+  <div class="card">
+    <h2>第一步：登录</h2>
+
+    <div id="box-login" class="hidden">
+      <div class="row">
+        <label>Steam 账号</label>
+        <input id="username" type="text" autocomplete="username" placeholder="Steam 登录名（不是昵称）" />
+      </div>
+      <div class="row">
+        <label>密码</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Steam 密码" />
+        <button id="btnLogin" class="primary">登录</button>
+      </div>
+    </div>
+
+    <div id="box-code" class="hidden">
+      <div class="row">
+        <label id="codeLabel">Steam Guard 验证码</label>
+        <input id="code" type="text" placeholder="输入验证码" />
+        <button id="btnCode" class="primary">提交验证码</button>
+      </div>
+    </div>
+
+    <div id="box-confirm" class="hidden">
+      <div class="msg">你的账号使用「手机确认」二次验证：请在手机 Steam 令牌里确认本次登录，确认完成后点击下方按钮。</div>
+      <div class="row" style="margin-top:8px;">
+        <button id="btnConfirm" class="primary">我已在手机确认，继续</button>
+      </div>
+      <div id="fallbackRow" class="row hidden" style="margin-top:6px;">
+        <button id="btnFallback">改用 Steam 令牌验证码</button>
+        <span class="muted" id="fallbackMsg"></span>
+      </div>
+    </div>
+
+    <div id="msg" class="msg">正在连接 Steam…</div>
+  </div>
+
+  <div id="box-done" class="card hidden">
+    <h2>第二步：拉取数据</h2>
+    <div class="stats" id="userInfo"></div>
+    <div class="row">
+      <button id="btnLibrary" class="primary">拉取游戏库</button>
+      <button id="btnTimes">拉取游玩时长</button>
+      <input id="gameFilter" type="text" placeholder="按游戏名过滤" />
+    </div>
+    <div id="libraryStats" class="stats"></div>
+    <div id="libraryBox" class="game-list" style="display:none;">
+      <table>
+        <thead>
+          <tr><th>游戏</th><th>AppID</th><th>总时长（小时）</th></tr>
+        </thead>
+        <tbody id="libraryBody"></tbody>
+      </table>
+    </div>
+    <div id="unownedStats" class="stats"></div>
+    <div id="unownedBox" class="game-list hidden">
+      <table>
+        <thead>
+          <tr><th>不在库内的游玩记录</th><th>AppID</th><th>总时长（小时）</th></tr>
+        </thead>
+        <tbody id="unownedBody"></tbody>
+      </table>
+    </div>
+    <div id="achArea" class="hidden" style="margin-top:14px;">
+      <div class="stats" id="achTitle"></div>
+      <div id="achBox" class="ach-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const boxes = ['box-login', 'box-code', 'box-confirm', 'box-done'];
+
+  function setMsg(text, type) {
+    $('msg').textContent = text;
+    $('msg').className = 'msg' + (type ? ' ' + type : '');
+  }
+
+  function showBox(id) {
+    boxes.forEach((name) => $(name).classList.toggle('hidden', name !== id));
+  }
+
+  async function api(path, body) {
+    const options = body === undefined
+      ? { method: 'GET' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    const res = await fetch(path, options);
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok && data.ok === undefined) data.ok = false;
+    return data;
+  }
+
+  let pendingView = '';
+  let lastFallbackView = '';
+
+  function render(state) {
+    if (!state || !state.ok) {
+      setMsg((state && state.error) || '请求失败', 'error');
+      return;
+    }
+    if (state.status === 'login') {
+      showBox('box-login');
+      pendingView = '';
+      if (state.errored) setMsg('账号或密码不正确，请重试', 'error');
+      else setMsg('请输入 Steam 账号和密码', '');
+    } else if (state.status === 'code') {
+      showBox('box-code');
+      pendingView = state.view || '';
+      $('codeLabel').textContent = state.view === 'steamguard' ? '邮箱验证码' : '手机令牌验证码';
+      if (state.errored) setMsg('验证码不正确或已过期，请重新输入', 'error');
+      else setMsg('需要 Steam Guard 验证', '');
+    } else if (state.status === 'confirm') {
+      showBox('box-confirm');
+      lastFallbackView = state.fallbackView || '';
+      $('fallbackRow').classList.toggle('hidden', !lastFallbackView);
+      $('fallbackMsg').textContent = state.fallbackMsg || '';
+      setMsg('等待手机令牌确认：请在手机上同意登录后点击按钮', '');
+    } else if (state.status === 'authenticated') {
+      showBox('box-done');
+      const user = state.user || {};
+      $('userInfo').textContent = '已登录：' + (user.user_name || '') + '（SteamID ' + (user.user_id || '') + '）';
+      setMsg('登录成功', 'ok');
+    } else {
+      setMsg('正在连接 Steam…', '');
+    }
+  }
+
+  let allGames = [];
+  let times = {};
+  let selectedGameId = null;
+
+  async function refresh() {
+    const state = await api('/api/status');
+    render(state);
+  }
+
+  $('btnLogin').addEventListener('click', async () => {
+    const username = $('username').value.trim();
+    const password = $('password').value;
+    if (!username || !password) { setMsg('请填写账号和密码', 'error'); return; }
+    $('btnLogin').disabled = true;
+    setMsg('登录中…请稍候', '');
+    try {
+      const data = await api('/api/login', { username, password });
+      $('password').value = '';
+      if (data.ok) render(data);
+      else setMsg(data.error || '登录失败', 'error');
+    } finally {
+      $('btnLogin').disabled = false;
+    }
+  });
+
+  $('btnCode').addEventListener('click', async () => {
+    const code = $('code').value.trim();
+    if (!code) { setMsg('请输入验证码', 'error'); return; }
+    $('btnCode').disabled = true;
+    setMsg('校验中…', '');
+    try {
+      const data = await api('/api/step', { code, view: pendingView || undefined });
+      $('code').value = '';
+      if (data.ok) render(data);
+      else setMsg(data.error || '验证失败', 'error');
+    } finally {
+      $('btnCode').disabled = false;
+    }
+  });
+
+  $('btnFallback').addEventListener('click', () => {
+    if (!lastFallbackView) return;
+    showBox('box-code');
+    pendingView = lastFallbackView;
+    $('codeLabel').textContent = lastFallbackView === 'steamguard' ? '邮箱验证码' : '手机令牌验证码';
+    $('code').value = '';
+    $('code').focus();
+    setMsg('请打开手机 Steam 令牌，输入 5 位验证码', '');
+  });
+
+  $('btnConfirm').addEventListener('click', async () => {
+    $('btnConfirm').disabled = true;
+    setMsg('检查确认结果…', '');
+    try {
+      const data = await api('/api/step', {});
+      if (data.ok) render(data);
+      else setMsg(data.error || '确认失败', 'error');
+    } finally {
+      $('btnConfirm').disabled = false;
+    }
+  });
+
+  $('btnLibrary').addEventListener('click', async () => {
+    $('btnLibrary').disabled = true;
+    $('libraryStats').textContent = '拉取游戏库中（首次可能需要几十秒）…';
+    try {
+      const data = await api('/api/library', {});
+      if (!data.ok) { $('libraryStats').textContent = data.error || '拉取失败'; return; }
+      allGames = data.games || [];
+      times = {};
+      $('libraryStats').textContent = '游戏数：' + data.count;
+      $('libraryBox').style.display = 'block';
+      renderLibrary();
+    } finally {
+      $('btnLibrary').disabled = false;
+    }
+  });
+
+  $('btnTimes').addEventListener('click', async () => {
+    if (!allGames.length) { $('libraryStats').textContent = '请先拉取游戏库'; return; }
+    $('btnTimes').disabled = true;
+    $('libraryStats').textContent = '拉取游玩时长中…';
+    try {
+      const data = await api('/api/times', {});
+      if (!data.ok) { $('libraryStats').textContent = data.error || '拉取失败'; return; }
+      times = data.times || {};
+      let totalMinutes = 0;
+      Object.values(times).forEach((item) => { totalMinutes += item.minutes || 0; });
+      $('libraryStats').textContent = '游戏数：' + allGames.length + '　总时长：' + (totalMinutes / 60).toFixed(1) + ' 小时';
+      renderLibrary();
+      renderUnowned(data.unowned || []);
+    } finally {
+      $('btnTimes').disabled = false;
+    }
+  });
+
+  function renderLibrary() {
+    const keyword = $('gameFilter').value.trim().toLowerCase();
+    const rows = allGames
+      .filter((game) => !keyword || game.title.toLowerCase().includes(keyword))
+      .slice(0, 400)
+      .map((game) => {
+        const selected = game.gameId === selectedGameId ? ' selected' : '';
+        const minutes = times[game.gameId] ? times[game.gameId].minutes : null;
+        const hours = minutes == null ? '-' : (minutes / 60).toFixed(1);
+        return '<tr class="game-row' + selected + '" data-game-id="' + esc(game.gameId) + '">' +
+          '<td>' + esc(game.title) + '</td>' +
+          '<td>' + esc(game.gameId) + '</td>' +
+          '<td>' + hours + '</td>' +
+          '</tr>';
+      })
+      .join('');
+    $('libraryBody').innerHTML = rows || '<tr><td colspan="3">没有匹配的游戏</td></tr>';
+  }
+
+  function renderUnowned(list) {
+    if (!list.length) {
+      $('unownedStats').textContent = '';
+      $('unownedBox').classList.add('hidden');
+      return;
+    }
+    const sorted = list.slice().sort((a, b) => (b.minutes || 0) - (a.minutes || 0));
+    $('unownedStats').textContent = '另有 ' + sorted.length + ' 条不在库内的游玩记录（家庭共享 / 免费周末 / 已移除等）';
+    $('unownedBox').classList.remove('hidden');
+    $('unownedBody').innerHTML = sorted.map((item) =>
+      '<tr><td>' + esc(item.name || '（未解析）') + '</td><td>' + esc(item.gameId) + '</td><td>' + ((item.minutes || 0) / 60).toFixed(1) + '</td></tr>'
+    ).join('');
+  }
+
+  $('gameFilter').addEventListener('input', renderLibrary);
+
+  $('libraryBody').addEventListener('click', async (event) => {
+    const row = event.target.closest('tr.game-row');
+    if (!row) return;
+    selectedGameId = row.dataset.gameId;
+    renderLibrary();
+    const game = allGames.find((item) => item.gameId === selectedGameId);
+    $('achArea').classList.remove('hidden');
+    $('achTitle').textContent = '正在拉取成就：' + (game ? game.title : selectedGameId) + ' …';
+    $('achBox').innerHTML = '';
+    const data = await api('/api/achievements', { gameId: selectedGameId });
+    if (!data.ok) { $('achTitle').textContent = data.error || '拉取成就失败'; return; }
+    $('achTitle').textContent = '已解锁成就：' + data.count + ' 个（' + (game ? game.title : selectedGameId) + '）';
+    if (!data.achievements.length) {
+      $('achBox').innerHTML = '<div class="ach muted">该游戏没有已解锁成就，或未提供成就数据</div>';
+      return;
+    }
+    $('achBox').innerHTML = data.achievements.map((item) => {
+      const time = item.unlockTime ? new Date(item.unlockTime * 1000).toLocaleString() : '';
+      return '<div class="ach"><span>' + esc(item.name) + '</span><span class="muted">' + esc(time) + '</span></div>';
+    }).join('');
+  });
+
+  refresh().catch((error) => setMsg('连接本地服务失败：' + error.message, 'error'));
+})();
+</script>
+</body>
+</html>

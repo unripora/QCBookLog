@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>游戏数据源探查（最小验证）</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #f5f6f8; color: #1f2328; line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { color: #6b7280; font-size: 13px; margin-bottom: 20px; }
+    .card {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    label { font-size: 13px; color: #374151; min-width: 84px; }
+    input[type="text"], input[type="password"] {
+      padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px;
+      font-size: 13px; min-width: 240px; background: #fff; color: inherit;
+    }
+    button {
+      padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 6px;
+      background: #fff; cursor: pointer; font-size: 13px; color: inherit;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    .status { font-size: 13px; color: #6b7280; }
+    .status.error { color: #b91c1c; }
+    .status.ok { color: #047857; }
+    .stats { font-size: 13px; color: #374151; margin: 8px 0; }
+    .game-list {
+      max-height: 340px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+    th { position: sticky; top: 0; background: #fafafa; color: #374151; }
+    tr.game-row { cursor: pointer; }
+    tr.game-row:hover { background: #f3f4f6; }
+    tr.game-row.selected { background: #eff6ff; }
+    .meta-grid { display: flex; gap: 16px; flex-wrap: wrap; }
+    .meta-grid img { width: 180px; border-radius: 6px; border: 1px solid #e5e7eb; }
+    .meta-text { flex: 1; min-width: 260px; font-size: 13px; }
+    .meta-text p { margin: 0 0 6px; }
+    .ach-list { max-height: 300px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; margin-top: 8px; }
+    .ach { display: flex; gap: 8px; padding: 6px 8px; border-bottom: 1px solid #f0f0f0; font-size: 13px; align-items: center; }
+    .ach img { width: 32px; height: 32px; border-radius: 4px; }
+    .ach .locked { opacity: 0.55; }
+    .badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid #d1d5db; color: #6b7280; }
+    .badge.on { border-color: #047857; color: #047857; }
+    pre {
+      background: #f8f8fa; border: 1px solid #e5e7eb; border-radius: 6px;
+      padding: 10px; font-size: 12px; overflow: auto; max-height: 240px; margin: 8px 0 0;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111827; color: #e5e7eb; }
+      .card { background: #1f2937; border-color: #374151; }
+      input[type="text"], input[type="password"], button { background: #111827; border-color: #374151; color: #e5e7eb; }
+      button:hover { background: #374151; }
+      button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+      th { background: #1f2937; color: #d1d5db; }
+      th, td { border-color: #2b3648; }
+      tr.game-row:hover { background: #2b3648; }
+      tr.game-row.selected { background: #1e3a5f; }
+      pre { background: #111827; border-color: #374151; }
+      .stats, label { color: #d1d5db; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>游戏数据源探查（最小验证）</h1>
+  <div class="sub">验证「凭据 → 取数 → 归一化」链路：Steam 用户数据 + 商店元数据 + IGDB 元数据。所有凭据只保存在本机浏览器。</div>
+
+  <div class="card">
+    <h2>1. Steam 凭据与游戏库</h2>
+    <div class="row">
+      <label>Web API Key</label>
+      <input id="steamKey" type="password" placeholder="https://steamcommunity.com/dev/apikey 获取" />
+    </div>
+    <div class="row">
+      <label>SteamID64</label>
+      <input id="steamId" type="text" placeholder="17 位数字，或填自定义网址名后点「解析」" />
+      <button id="btnResolve">解析自定义网址</button>
+      <button id="btnVerify">验证账号</button>
+      <button id="btnLibrary" class="primary">拉取游戏库</button>
+    </div>
+    <div id="steamStatus" class="status"></div>
+    <div id="steamStats" class="stats"></div>
+    <div class="row" style="margin-top:8px;">
+      <input id="gameFilter" type="text" placeholder="按游戏名过滤" style="min-width:200px;" />
+    </div>
+    <div id="libraryBox" class="game-list" style="display:none;">
+      <table>
+        <thead>
+          <tr><th>游戏</th><th>AppID</th><th>总时长（小时）</th></tr>
+        </thead>
+        <tbody id="libraryBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. 选中游戏的成就与商店元数据</h2>
+    <div class="row">
+      <label>AppID</label>
+      <input id="appId" type="text" placeholder="在游戏库里点一行，或直接填 AppID" />
+      <button id="btnAchievements">拉取成就</button>
+      <button id="btnAppDetails">查商店元数据</button>
+    </div>
+    <div id="gameStatus" class="status"></div>
+    <div id="gameMeta"></div>
+    <div id="achBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. IGDB 元数据（评分 / 发售日 / 封面 / 简介）</h2>
+    <div class="row">
+      <label>Client ID</label>
+      <input id="igdbId" type="text" placeholder="Twitch 开发者 Client ID" />
+      <label>Client Secret</label>
+      <input id="igdbSecret" type="password" placeholder="Twitch 开发者 Client Secret" />
+    </div>
+    <div class="row">
+      <label>游戏名</label>
+      <input id="igdbQuery" type="text" placeholder="例如 Hades" />
+      <button id="btnIgdb" class="primary">查询 IGDB</button>
+    </div>
+    <div id="igdbStatus" class="status"></div>
+    <div id="igdbResult"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const store = {
+    get(key, fallback) {
+      try { return localStorage.getItem('gdp_' + key) || fallback; } catch { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem('gdp_' + key, value); } catch {}
+    }
+  };
+
+  function setStatus(el, text, type) {
+    el.textContent = text;
+    el.className = 'status' + (type ? ' ' + type : '');
+  }
+
+  function apiGet(path, params) {
+    const search = new URLSearchParams(params);
+    return fetch(path + '?' + search.toString()).then((res) => res.json());
+  }
+
+  function apiPost(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then((res) => res.json());
+  }
+
+  // 还原本地保存的输入
+  $('steamKey').value = store.get('steamKey', '');
+  $('steamId').value = store.get('steamId', '');
+  $('igdbId').value = store.get('igdbId', '');
+  $('igdbSecret').value = store.get('igdbSecret', '');
+  $('steamKey').addEventListener('change', () => store.set('steamKey', $('steamKey').value.trim()));
+  $('steamId').addEventListener('change', () => store.set('steamId', $('steamId').value.trim()));
+  $('igdbId').addEventListener('change', () => store.set('igdbId', $('igdbId').value.trim()));
+  $('igdbSecret').addEventListener('change', () => store.set('igdbSecret', $('igdbSecret').value.trim()));
+
+  let allGames = [];
+  let selectedAppId = null;
+
+  function currentCredentials() {
+    return { key: $('steamKey').value.trim(), steamid: $('steamId').value.trim() };
+  }
+
+  $('btnResolve').addEventListener('click', async () => {
+    const { key, steamid } = currentCredentials();
+    if (!key || !steamid) { setStatus($('steamStatus'), '请先填 API Key 和自定义网址名（填在 SteamID 框里）', 'error'); return; }
+    setStatus($('steamStatus'), '解析中…');
+    const data = await apiGet('/api/steam/resolve', { key, vanity: steamid });
+    if (!data.ok) { setStatus($('steamStatus'), data.error, 'error'); return; }
+    $('steamId').value = data.steamid;
+    store.set('steamId', data.steamid);
+    setStatus($('steamStatus'), '已解析为 ' + data.steamid, 'ok');
+  });
+
+  $('btnVerify').addEventListener('click', async () => {
+    const cred = currentCredentials();
+    if (!cred.key || !cred.steamid) { setStatus($('steamStatus'), '请先填 API Key 和 SteamID64', 'error'); return; }
+    setStatus($('steamStatus'), '验证中…');
+    const data = await apiGet('/api/steam/summary', cred);
+    if (!data.ok) { setStatus($('steamStatus'), data.error, 'error'); return; }
+    const p = data.player;
+    setStatus($('steamStatus'), '账号有效：' + p.personaname + '（' + p.steamid + '），资料可见性代码 ' + p.communityvisibilitystate, 'ok');
+  });
+
+  $('btnLibrary').addEventListener('click', async () => {
+    const cred = currentCredentials();
+    if (!cred.key || !cred.steamid) { setStatus($('steamStatus'), '请先填 API Key 和 SteamID64', 'error'); return; }
+    setStatus($('steamStatus'), '拉取游戏库中…');
+    const data = await apiGet('/api/steam/library', cred);
+    if (!data.ok) { setStatus($('steamStatus'), data.error, 'error'); return; }
+    allGames = data.games || [];
+    renderLibrary();
+    if (data.hint) {
+      setStatus($('steamStatus'), data.hint, 'error');
+      $('steamStats').textContent = '';
+      $('libraryBox').style.display = allGames.length ? 'block' : 'none';
+      return;
+    }
+    setStatus($('steamStatus'), '拉取成功', 'ok');
+    $('steamStats').textContent = '游戏数：' + data.gameCount + '　总游玩时长：' + data.totalPlaytimeHours + ' 小时';
+    $('libraryBox').style.display = 'block';
+  });
+
+  function renderLibrary() {
+    const keyword = $('gameFilter').value.trim().toLowerCase();
+    const rows = allGames
+      .filter((g) => !keyword || g.name.toLowerCase().includes(keyword))
+      .slice(0, 300)
+      .map((g) => {
+        const selected = g.appid === selectedAppId ? ' selected' : '';
+        return '<tr class="game-row' + selected + '" data-appid="' + g.appid + '">' +
+          '<td>' + esc(g.name) + '</td>' +
+          '<td>' + g.appid + '</td>' +
+          '<td>' + g.playtimeHours + '</td>' +
+          '</tr>';
+      })
+      .join('');
+    $('libraryBody').innerHTML = rows || '<tr><td colspan="3">没有匹配的游戏</td></tr>';
+  }
+
+  $('gameFilter').addEventListener('input', renderLibrary);
+
+  $('libraryBody').addEventListener('click', (event) => {
+    const row = event.target.closest('tr.game-row');
+    if (!row) return;
+    selectedAppId = Number(row.dataset.appid);
+    $('appId').value = selectedAppId;
+    renderLibrary();
+    $('achBox').innerHTML = '';
+    $('gameMeta').innerHTML = '';
+    setStatus($('gameStatus'), '已选中 AppID ' + selectedAppId + '，点击「拉取成就」或「查商店元数据」', 'ok');
+  });
+
+  $('btnAchievements').addEventListener('click', async () => {
+    const cred = currentCredentials();
+    const appid = $('appId').value.trim();
+    if (!cred.key || !cred.steamid) { setStatus($('gameStatus'), '请先填 API Key 和 SteamID64', 'error'); return; }
+    if (!appid) { setStatus($('gameStatus'), '请先填 AppID', 'error'); return; }
+    setStatus($('gameStatus'), '拉取成就中…');
+    const data = await apiGet('/api/steam/achievements', { ...cred, appid });
+    if (!data.ok) { setStatus($('gameStatus'), data.error, 'error'); return; }
+    if (data.hint) { setStatus($('gameStatus'), data.hint, 'error'); $('achBox').innerHTML = ''; return; }
+    setStatus($('gameStatus'), '成就：' + data.earnedCount + ' / ' + data.totalCount + (data.gameName ? '（' + data.gameName + '）' : ''), 'ok');
+    $('achBox').innerHTML = '<div class="ach-list">' + data.achievements.map((a) => {
+      const time = a.unlocktime ? new Date(a.unlocktime).toLocaleString() : '';
+      const rarity = a.rarityPercent == null ? '' : '　稀有度 ' + a.rarityPercent + '%';
+      return '<div class="ach">' +
+        (a.icon ? '<img class="' + (a.achievement ? '' : 'locked') + '" src="' + esc(a.icon) + '" alt="" />' : '') +
+        '<div style="flex:1;">' +
+        '<div>' + esc(a.name) + ' <span class="badge' + (a.achievement ? ' on' : '') + '">' + (a.achievement ? '已解锁' : '未解锁') + '</span>' + '</div>' +
+        '<div style="color:#6b7280;font-size:12px;">' + esc(a.description) + rarity + (time ? '　解锁于 ' + esc(time) : '') + '</div>' +
+        '</div></div>';
+    }).join('') + '</div>';
+  });
+
+  $('btnAppDetails').addEventListener('click', async () => {
+    const appid = $('appId').value.trim();
+    if (!appid) { setStatus($('gameStatus'), '请先填 AppID', 'error'); return; }
+    setStatus($('gameStatus'), '查询商店元数据中…');
+    const data = await apiGet('/api/steam/appdetails', { appid });
+    if (!data.ok) { setStatus($('gameStatus'), data.error, 'error'); return; }
+    const m = data.metadata;
+    setStatus($('gameStatus'), '商店元数据成功', 'ok');
+    const priceText = m.price
+      ? (m.price.free ? '免费' : m.price.formatted + '（原价 ' + m.price.initial + '，-' + m.price.discountPercent + '%）')
+      : '无价格信息';
+    $('gameMeta').innerHTML = '<div class="meta-grid">' +
+      (m.coverUrl ? '<img src="' + esc(m.coverUrl) + '" alt="封面" />' : '') +
+      '<div class="meta-text">' +
+      '<p><b>' + esc(m.name) + '</b></p>' +
+      '<p>发售日：' + esc(m.releaseDate || '未知') + '</p>' +
+      '<p>价格：' + esc(priceText) + '</p>' +
+      '<p>类型：' + esc((m.genres || []).join(' / ') || '未知') + '</p>' +
+      '<p>简介：' + esc(m.summary || '') + '</p>' +
+      '</div></div>';
+  });
+
+  $('btnIgdb').addEventListener('click', async () => {
+    const clientId = $('igdbId').value.trim();
+    const clientSecret = $('igdbSecret').value.trim();
+    const query = $('igdbQuery').value.trim();
+    if (!clientId || !clientSecret || !query) { setStatus($('igdbStatus'), '请填 Client ID / Client Secret / 游戏名', 'error'); return; }
+    setStatus($('igdbStatus'), '查询中…');
+    $('igdbResult').innerHTML = '';
+    const data = await apiPost('/api/igdb/search', { clientId, clientSecret, query });
+    if (!data.ok) { setStatus($('igdbStatus'), data.error, 'error'); return; }
+    setStatus($('igdbStatus'), '命中 ' + data.count + ' 条', 'ok');
+    $('igdbResult').innerHTML = data.games.map((g) => {
+      const rating = [
+        '用户评分 ' + (g.rating == null ? '-' : g.rating),
+        '媒体评分 ' + (g.aggregatedRating == null ? '-' : g.aggregatedRating),
+        '综合 ' + (g.totalRating == null ? '-' : g.totalRating)
+      ].join('　');
+      return '<div class="meta-grid" style="margin-top:12px;">' +
+        (g.coverUrl ? '<img src="' + esc(g.coverUrl) + '" alt="封面" />' : '') +
+        '<div class="meta-text">' +
+        '<p><b>' + esc(g.name) + '</b>（IGDB ID ' + g.id + '）</p>' +
+        '<p>评分：' + esc(rating) + '</p>' +
+        '<p>发售日：' + esc(g.releaseDate || '未知') + '</p>' +
+        '<p>简介：' + esc(g.summary || '') + '</p>' +
+        '</div></div>';
+    }).join('');
+  });
+})();
+</script>
+</body>
+</html>
